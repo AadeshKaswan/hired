@@ -2,11 +2,10 @@ import { useState, useEffect, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
 import API from '../api';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || (process.env.REACT_APP_API_URL ? process.env.REACT_APP_API_URL.replace(/\/api\/?$/, '') : 'http://localhost:5000');
-
 const Applicants = () => {
   const { jobId } = useParams();
   const [applicants, setApplicants] = useState([]);
+  const [downloadError, setDownloadError] = useState('');
 
   const fetchApplicants = useCallback(async () => {
     const { data } = await API.get(`/applications/job/${jobId}/applicants`);
@@ -22,10 +21,29 @@ const Applicants = () => {
     fetchApplicants();
   };
 
+  const downloadResume = async (appId) => {
+    setDownloadError('');
+    try {
+      const { data, headers } = await API.get(`/applications/${appId}/resume`, { responseType: 'blob' });
+      const filename = headers['content-disposition']?.match(/filename="([^"\r\n]+)"/i)?.[1] || 'resume';
+      const url = URL.createObjectURL(data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      setDownloadError(err.response?.status === 404 ? 'This résumé is unavailable.' : 'Could not download the résumé. Try again.');
+    }
+  };
+
   return (
     <div className="bg-gray-50 dark:bg-gray-950 min-h-screen py-8 px-4">
       <div className="max-w-4xl mx-auto">
         <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-6">Applicants</h1>
+        {downloadError && <p role="alert" className="mb-4 text-sm text-red-600 dark:text-red-400">{downloadError}</p>}
         {applicants.length === 0 ? (
           <div className="text-center text-gray-400 dark:text-gray-500 mt-10">No applicants yet.</div>
         ) : (
@@ -63,14 +81,13 @@ const Applicants = () => {
                   </div>
                   <div className="flex items-center gap-4">
                     {app.resume && (
-                      <a
-                        href={`${BACKEND_URL}/${app.resume.replace(/\\/g, '/')}`}
-                        target="_blank"
-                        rel="noreferrer"
+                      <button
+                        type="button"
+                        onClick={() => downloadResume(app._id)}
                         className="text-indigo-600 dark:text-indigo-400 text-sm underline hover:text-indigo-800 dark:hover:text-indigo-200"
                       >
-                        View Resume
-                      </a>
+                        Download Resume
+                      </button>
                     )}
                     <div className="flex items-center gap-2">
                       <span className="text-sm text-gray-500 dark:text-gray-400">Status:</span>

@@ -10,10 +10,13 @@ const ResumeAnalysis = require('../models/ResumeAnalysis');
 
 const router = express.Router();
 
-const upload = require('../middleware/upload');
+const { resumeUpload, uploadDir, discardUpload } = require('../middleware/upload');
+const upload = resumeUpload(['.pdf', '.docx']);
 
 // Upload resume
 router.post('/upload', protect, upload.single('file'), async (req, res) => {
+  if (!req.file) return res.status(400).json({ message: 'Choose a PDF or DOCX resume to upload.' });
+  let saved = false;
   try {
     let text = '';
     const ext = path.extname(req.file.originalname).toLowerCase();
@@ -82,9 +85,10 @@ router.post('/upload', protect, upload.single('file'), async (req, res) => {
     const resume = await Resume.create({
       userId: req.user._id,
       fileName: req.file.originalname,
-      filePath: req.file.path,
+      filePath: req.file.filename,
       extractedText: text
     });
+    saved = true;
 
     res.json({
       resumeId: resume._id,
@@ -93,7 +97,9 @@ router.post('/upload', protect, upload.single('file'), async (req, res) => {
     });
   } catch (err) {
     console.error('Upload error:', err);
-    res.status(500).json({ message: err.message });
+    res.status(422).json({ message: 'Unable to process this resume. Try another PDF or DOCX file.' });
+  } finally {
+    if (!saved) await discardUpload(req.file);
   }
 });
 
@@ -118,9 +124,11 @@ router.post('/analyze', protect, async (req, res) => {
 
     // Multimodal support: If original PDF file exists on disk, attach it directly
     let pdfPart = null;
-    if (resume.filePath && fs.existsSync(resume.filePath) && path.extname(resume.filePath).toLowerCase() === '.pdf') {
+    // Existing records may contain absolute paths from another host.
+    const filename = path.posix.basename((resume.filePath || '').replace(/\\/g, '/'));
+    if (path.extname(filename).toLowerCase() === '.pdf') {
       try {
-        const fileBuffer = fs.readFileSync(resume.filePath);
+        const fileBuffer = await fs.promises.readFile(path.join(uploadDir, filename));
         pdfPart = {
           inlineData: {
             data: fileBuffer.toString('base64'),
@@ -176,6 +184,9 @@ CRITICAL RULES:
 ${resume.extractedText && resume.extractedText.trim().length > 20 ? `Resume text:\n${resume.extractedText}` : 'Analyze the attached resume file directly.'}`;
 
     const contentPayload = pdfPart ? [pdfPart, prompt] : prompt;
+    if (!pdfPart && !resume.extractedText?.trim()) {
+      return res.status(422).json({ message: 'No readable résumé content was found. Upload a new PDF or DOCX file.' });
+    }
 
     let result = null;
     let lastErr = null;
@@ -210,6 +221,9 @@ ${resume.extractedText && resume.extractedText.trim().length > 20 ? `Resume text
       cleaned = cleaned.substring(firstBrace, lastBrace + 1);
     }
     const analysisData = JSON.parse(cleaned);
+    if (typeof analysisData?.isResume !== 'boolean') {
+      return res.status(502).json({ message: 'The AI response did not classify this document. Please try again.' });
+    }
 
     // Validate document classification
     if (analysisData.isResume === false) {
@@ -227,9 +241,14 @@ ${resume.extractedText && resume.extractedText.trim().length > 20 ? `Resume text
       });
     }
 
+    const report = { ...analysisData };
+    delete report.isResume;
+    delete report.rejectionReason;
     const analysis = await ResumeAnalysis.findOneAndUpdate(
       { resumeId: resume._id },
-      { resumeId: resume._id, ...analysisData },
+      { $set: Object.fromEntries(Object.entries(report).filter(([key]) => (
+        !['_id', '__v', 'resumeId', 'createdAt', 'updatedAt'].includes(key) && ResumeAnalysis.schema.pathType(key) === 'real'
+      ))) },
       { returnDocument: 'after', upsert: true }
     );
 
@@ -276,8 +295,11 @@ ${resume.extractedText && resume.extractedText.trim().length > 20 ? `Resume text
 
 // Get single analysis
 router.get('/analysis/:id', protect, async (req, res) => {
+  if (!/^[a-f0-9]{24}$/i.test(req.params.id)) return res.status(404).json({ message: 'Not found' });
   const analysis = await ResumeAnalysis.findById(req.params.id);
-  if (!analysis) return res.status(404).json({ message: 'Not found' });
+  const owned = analysis && await Resume.exists({ _id: analysis.resumeId, userId: req.user._id });
+  if (!owned) return res.status(404).json({ message: 'Not found' });
+  res.set('Cache-Control', 'private, no-store');
   res.json(analysis);
 });
 

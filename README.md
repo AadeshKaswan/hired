@@ -41,7 +41,7 @@ job/
 ## ⚙️ Prerequisites
 
 Ensure the following runtimes and tools are installed:
-- **Node.js:** v18.x or v20.x+ and **npm** (v9+)
+- **Node.js:** 24.x recommended. Mongoose 9 requires at least 20.19.0.
 - **MongoDB:** v6.0+ (running locally at `mongodb://127.0.0.1:27017` or a MongoDB Atlas URI)
 - **Google Gemini API Key:** Obtainable from [Google AI Studio](https://aistudio.google.com/)
 
@@ -101,10 +101,9 @@ cd job
    ```bash
    cp .env.example .env
    ```
-   Default values:
+   Default value:
    ```env
    REACT_APP_API_URL=http://localhost:5000/api
-   REACT_APP_BACKEND_URL=http://localhost:5000
    ```
 4. Start the frontend development server:
    ```bash
@@ -116,9 +115,21 @@ cd job
 
 ## 🔒 Security & Privacy In Roles
 
+- **Never commit `.env` files:** These files contain live API keys and JWT secrets. The repository's root `.gitignore` is pre-configured to strictly ignore them.
+- **Candidate Privacy (PII):** Candidate resumes are stored in `server/uploads/resumes/`, outside version control. Application attachments are downloadable by the employer who owns the job. Analysis reports are accessible to the user who uploaded the resume.
 - **Role-Based Access Control:** Registration role selection is restricted to `'jobseeker'` and `'employer'`. Administrative accounts cannot be created via the public registration endpoint.
 
 ---
+
+## Deploy from GitHub
+
+1. Push your deployment commit to the `main` branch on GitHub.
+2. Create a MongoDB Atlas database user for the app and copy its connection string, including the `jobportal` database name. Create a Gemini API key in Google AI Studio.
+3. In Render, create a **Blueprint** from the GitHub repository and select `main`. The root `render.yaml` configures the API, a paid Starter service with a 1 GB persistent disk, and a generated JWT secret. Enter `MONGO_URI` and `GEMINI_API_KEY` in Render. Add the Render service's outbound IP ranges to the Atlas IP access list. When the API is healthy, `https://<api-host>/api/health` returns `{"status":"ok"}`.
+4. In Vercel, import the same repository. Choose `client` as the root directory and **Create React App** as the framework preset. Select Node 24.x and set `REACT_APP_API_URL` to `https://<api-host>/api` for Production. Deploy the project. `client/vercel.json` configures the build and client-side routing fallback. Add a Preview value as well if you want preview deployments to use an API.
+5. Check the deployed app by refreshing `/jobs`, applying to a job with a synthetic résumé, downloading the attachment as the employer who posted the job, and running a résumé analysis.
+
+If you are moving an existing database, copy the original files into `server/uploads/resumes` on the mounted disk as well. MongoDB stores file references and analysis results.
 
 ## 📦 Building for Production
 

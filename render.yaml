@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: hired-api
+    runtime: node
+    plan: starter
+    branch: main
+    buildCommand: npm ci --prefix server
+    startCommand: npm start --prefix server
+    healthCheckPath: /api/health
+    disk:
+      name: resumes
+      mountPath: /opt/render/project/src/server/uploads
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: 24.17.0
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: GEMINI_API_KEY
+        sync: false
