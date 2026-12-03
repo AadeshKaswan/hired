@@ -97,14 +97,7 @@ cd job
    ```bash
    npm install
    ```
-3. (Optional) Create a local environment file:
-   ```bash
-   cp .env.example .env
-   ```
-   Default value:
-   ```env
-   REACT_APP_API_URL=http://localhost:5000/api
-   ```
+3. The development server proxies requests under `/api` to the Express app on port 5000.
 4. Start the frontend development server:
    ```bash
    npm start
@@ -125,7 +118,7 @@ cd job
 
 1. Import the repository as a multi-service project using the repository root.
 2. Add `MONGO_URI` (MongoDB Atlas connection string), `JWT_SECRET` (a random secret), and `GEMINI_API_KEY` to the Vercel project. Allow the API runtime to connect to the database.
-3. Deploy and check `/api/health`, refresh `/jobs`, and test the attachment and resume analysis flows with a synthetic PDF. Omit `REACT_APP_API_URL` in this deployment so the browser uses same-origin `/api`.
+3. Deploy and check `/api/health`, refresh `/jobs`, and test the attachment and resume analysis flows with a synthetic PDF. The browser uses the same-origin `/api` route.
 
 The root configuration routes `/api/*` to Express and the remaining requests to React. The static React service has no server-side calls to bind. After linking the Vercel project, run `vercel dev` from the repository root to test routing locally.
 
@@ -143,7 +136,7 @@ Creates an optimized static production bundle in `client/build/`.
 ### Backend Production Execution
 ```bash
 cd server
-NODE_ENV=production node server.js
+npm start
 ```
 
 ---

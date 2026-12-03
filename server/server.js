@@ -3,9 +3,9 @@ const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '.env') });
 
 const express = require('express');
-const mongoose = require('mongoose');
 const cors = require('cors');
 const multer = require('multer');
+const connectDatabase = require('./db');
 
 const authRoutes = require('./routes/authRoutes');
 const jobRoutes = require('./routes/jobRoutes');
@@ -15,21 +15,6 @@ const adminRoutes = require('./routes/adminRoutes');
 const app = express();
 app.use(cors({ exposedHeaders: ['Content-Disposition'] }));
 app.use(express.json());
-
-let connectionPromise;
-
-function connectDatabase() {
-  if (!process.env.MONGO_URI || !process.env.JWT_SECRET) {
-    throw new Error('MONGO_URI and JWT_SECRET must be configured');
-  }
-  if (!connectionPromise) {
-    connectionPromise = mongoose.connect(process.env.MONGO_URI).catch(err => {
-      connectionPromise = undefined;
-      throw err;
-    });
-  }
-  return connectionPromise;
-}
 
 app.use('/api', async (req, res, next) => {
   try {
@@ -42,8 +27,7 @@ app.use('/api', async (req, res, next) => {
 });
 
 app.get('/api/health', (req, res) => {
-  const ready = mongoose.connection.readyState === 1;
-  res.status(ready ? 200 : 503).json({ status: ready ? 'ok' : 'unavailable' });
+  res.json({ status: 'ok' });
 });
 
 // 5. Routes
@@ -65,14 +49,3 @@ app.use((err, req, res, next) => {
 });
 
 module.exports = app;
-
-if (require.main === module && !process.env.VERCEL) {
-  const port = process.env.PORT || 5000;
-  Promise.resolve()
-    .then(connectDatabase)
-    .then(() => app.listen(port, () => console.log(`Server running on port ${port}`)))
-    .catch(err => {
-      console.error('API startup failed:', err.message);
-      process.exitCode = 1;
-    });
-}
