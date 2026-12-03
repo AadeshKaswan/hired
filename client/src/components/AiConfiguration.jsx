@@ -8,8 +8,8 @@ const keyLinks = {
 };
 
 const descriptions = {
-  gemini: 'Google?s Flash models for text and PDF analysis.',
-  openai: 'OpenAI?s mini models for text and PDF analysis.'
+  gemini: 'Google’s Flash models for text and PDF analysis.',
+  openai: 'OpenAI’s mini models for text and PDF analysis.'
 };
 
 const buttonStyle = 'rounded-xl px-4 py-2.5 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 disabled:opacity-50';
@@ -83,7 +83,7 @@ export default function AiConfiguration({ disabled = false, onReady }) {
         <div>
           <h2 id="ai-config-title" className="text-xl font-bold text-gray-900 dark:text-white">AI Configuration</h2>
           <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
-            {catalog?.defaultAvailable ? 'Use Hired?s Gemini connection or connect your own provider.' : 'Connect a provider to analyze your r?sum?.'}
+            {catalog?.defaultAvailable ? 'Use Hired’s Gemini connection or connect your own provider.' : 'Connect a provider to analyze your résumé.'}
           </p>
         </div>
         {connection && (
@@ -95,7 +95,7 @@ export default function AiConfiguration({ disabled = false, onReady }) {
 
       {connection ? (
         <p role="status" className="mt-4 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 px-4 py-3 text-sm text-indigo-800 dark:text-indigo-200">
-          Connected to {connectedProvider?.label || connection.provider} ? {connectedProvider?.models.find(item => item.id === connection.model)?.label || connection.model}
+          Connected to {connectedProvider?.label || connection.provider} · {connectedProvider?.models.find(item => item.id === connection.model)?.label || connection.model}
         </p>
       ) : provider && (
         <>
@@ -142,7 +142,7 @@ export default function AiConfiguration({ disabled = false, onReady }) {
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             <button type="button" disabled={!canTest} onClick={test} className={buttonStyle + ' border border-indigo-200 dark:border-indigo-700 text-indigo-700 dark:text-indigo-200'}>
-              {testing ? 'Testing?' : 'Test connection'}
+              {testing ? 'Testing…' : 'Test connection'}
             </button>
             <button type="button" disabled={!verified || testing || disabled} onClick={() => {
               setConnection({ provider: provider.id, model, apiKey: apiKey.trim() });
@@ -155,9 +155,9 @@ export default function AiConfiguration({ disabled = false, onReady }) {
       )}
       {verified && <p role="status" className="mt-3 text-sm text-green-700 dark:text-green-300">Connection verified. Select Connect to use this key.</p>}
       {error && <p role="alert" className="mt-3 text-sm text-red-700 dark:text-red-300">{error}</p>}
-      {!catalog && !error && <p role="status" className="mt-3 text-sm text-gray-600 dark:text-gray-300">Loading provider options?</p>}
+      {!catalog && !error && <p role="status" className="mt-3 text-sm text-gray-600 dark:text-gray-300">Loading provider options…</p>}
       <p className="mt-5 border-t border-gray-200 dark:border-gray-700 pt-4 text-xs leading-5 text-gray-600 dark:text-gray-300">
-        Tests and analyses with your key use your provider quota or credits. When you analyze a r?sum?, its content is sent to the selected provider. Hired keeps your key in this tab?s memory until you disconnect, sign out, or reload.
+        Tests and analyses with your key use your provider quota or credits. When you analyze a résumé, its content is sent to the selected provider. Hired keeps your key in this tab’s memory until you disconnect, sign out, or reload.
       </p>
     </section>
   );

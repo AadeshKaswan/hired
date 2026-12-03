@@ -70,7 +70,7 @@ const AnalysisResultPage = () => {
     return (
       <div className="min-h-screen bg-gray-50 dark:bg-gray-950 px-4 py-10">
         <div className="mx-auto max-w-3xl space-y-5">
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Analyze your r?sum?</h1>
+          <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Analyze your résumé</h1>
           <AiConfiguration onReady={setDefaultAvailable} />
           {error && <p role="alert" className="rounded-xl bg-red-50 dark:bg-red-950 px-4 py-3 text-sm text-red-800 dark:text-red-200">{error.message}</p>}
           <div className="flex flex-wrap items-center gap-4">
@@ -78,7 +78,7 @@ const AnalysisResultPage = () => {
               className="rounded-xl bg-indigo-600 px-5 py-2.5 font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">
               {connection ? 'Analyze with connected provider' : 'Analyze with Hired Gemini'}
             </button>
-            <Link to="/resume/upload" className="text-sm font-medium text-indigo-700 dark:text-indigo-300">Upload a different r?sum?</Link>
+            <Link to="/resume/upload" className="text-sm font-medium text-indigo-700 dark:text-indigo-300">Upload a different résumé</Link>
           </div>
         </div>
       </div>
