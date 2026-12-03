@@ -3,12 +3,14 @@ const path = require('path');
 const Application = require('../models/Application');
 const Job = require('../models/Job');
 const { protect, authorize } = require('../middleware/auth');
-const { resumeUpload, uploadDir, discardUpload } = require('../middleware/upload');
+const { resumeUpload, uploadDir } = require('../middleware/upload');
+const ResumeFile = require('../models/ResumeFile');
 const router = express.Router();
 const upload = resumeUpload(['.pdf', '.doc', '.docx']);
 
 // Job Seeker: Apply to a job
 router.post('/:jobId', protect, authorize('jobseeker'), upload.single('resume'), async (req, res) => {
+  let file;
   let saved = false;
   try {
     const job = await Job.findById(req.params.jobId);
@@ -18,10 +20,13 @@ router.post('/:jobId', protect, authorize('jobseeker'), upload.single('resume'),
     const exists = await Application.findOne({ job: job._id, applicant: req.user._id });
     if (exists) return res.status(400).json({ message: 'Already applied' });
 
+    if (req.file) {
+      file = await ResumeFile.create({ filename: req.file.originalname, content: req.file.buffer });
+    }
     const application = await Application.create({
       job: job._id,
       applicant: req.user._id,
-      resume: req.file ? `uploads/resumes/${req.file.filename}` : req.user.resume, // use uploaded or profile resume
+      resume: file ? `mongo/${file._id}` : req.user.resume, // use uploaded or profile resume
       coverLetter: req.body?.coverLetter
     });
     saved = true;
@@ -30,7 +35,7 @@ router.post('/:jobId', protect, authorize('jobseeker'), upload.single('resume'),
     if (err.code === 11000) return res.status(400).json({ message: 'Already applied' });
     res.status(400).json({ message: err.message });
   } finally {
-    if (!saved) await discardUpload(req.file);
+    if (file && !saved) await ResumeFile.deleteOne({ _id: file._id }).catch(console.error);
   }
 });
 
@@ -59,6 +64,14 @@ router.get('/:appId/resume', protect, authorize('employer'), async (req, res, ne
   const application = await Application.findById(req.params.appId).populate('job', 'postedBy');
   if (!application?.job || !application.job.postedBy.equals(req.user._id)) {
     return res.status(404).json({ message: 'Application not found' });
+  }
+
+  const databaseFile = /^mongo\/([a-f0-9]{24})$/i.exec(application.resume || '');
+  if (databaseFile) {
+    const file = await ResumeFile.findById(databaseFile[1]);
+    if (!file) return res.status(404).json({ message: 'Resume not found' });
+    res.set('Cache-Control', 'private, no-store');
+    return res.attachment(file.filename).type('application/octet-stream').send(file.content);
   }
 
   const storedPath = application.resume?.replace(/\\/g, '/');

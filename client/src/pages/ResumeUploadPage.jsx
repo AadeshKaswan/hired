@@ -18,8 +18,8 @@ const ResumeUploadPage = () => {
         setFile(null);
         return;
       }
-      if (selected.size > 5 * 1024 * 1024) { // 5MB limit
-        setError('File too large (max 5MB).');
+      if (selected.size > 4 * 1024 * 1024) {
+        setError('File too large (max 4 MB).');
         setFile(null);
         return;
       }

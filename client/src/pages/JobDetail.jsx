@@ -23,6 +23,10 @@ const JobDetail = () => {
       alert('Please upload your resume');
       return;
     }
+    if (file.size > 4 * 1024 * 1024) {
+      alert('File too large (max 4 MB).');
+      return;
+    }
     const formData = new FormData();
     formData.append('resume', file);
     formData.append('coverLetter', coverLetter);

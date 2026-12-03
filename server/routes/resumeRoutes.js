@@ -10,12 +10,14 @@ const ResumeAnalysis = require('../models/ResumeAnalysis');
 
 const router = express.Router();
 
-const { resumeUpload, uploadDir, discardUpload } = require('../middleware/upload');
+const { resumeUpload, uploadDir } = require('../middleware/upload');
+const ResumeFile = require('../models/ResumeFile');
 const upload = resumeUpload(['.pdf', '.docx']);
 
 // Upload resume
 router.post('/upload', protect, upload.single('file'), async (req, res) => {
   if (!req.file) return res.status(400).json({ message: 'Choose a PDF or DOCX resume to upload.' });
+  let file;
   let saved = false;
   try {
     let text = '';
@@ -25,7 +27,10 @@ router.post('/upload', protect, upload.single('file'), async (req, res) => {
       const rows = [];
       try {
         await new Promise((resolve, reject) => {
-          new PdfReader().parseFileItems(req.file.path, (err, item) => {
+          // pdf2json reads the underlying ArrayBuffer. Give it only the PDF bytes.
+          const pdfBuffer = Buffer.alloc(req.file.buffer.length);
+          req.file.buffer.copy(pdfBuffer);
+          new PdfReader().parseBuffer(pdfBuffer, (err, item) => {
             if (err) reject(err);
             else if (!item) resolve();
             else if (item.text) rows.push(item.text);
@@ -49,7 +54,7 @@ router.post('/upload', protect, upload.single('file'), async (req, res) => {
             'gemini-3.6-flash'
           ].filter(Boolean);
 
-          const fileBuffer = fs.readFileSync(req.file.path);
+          const fileBuffer = req.file.buffer;
           const pdfPart = {
             inlineData: {
               data: fileBuffer.toString('base64'),
@@ -78,14 +83,17 @@ router.post('/upload', protect, upload.single('file'), async (req, res) => {
         }
       }
     } else {
-      const result = await mammoth.extractRawText({ path: req.file.path });
+      const result = await mammoth.extractRawText({ buffer: req.file.buffer });
       text = result.value;
     }
 
+    if (ext === '.pdf') {
+      file = await ResumeFile.create({ filename: req.file.originalname, content: req.file.buffer });
+    }
     const resume = await Resume.create({
       userId: req.user._id,
       fileName: req.file.originalname,
-      filePath: req.file.filename,
+      filePath: file ? `mongo/${file._id}` : undefined,
       extractedText: text
     });
     saved = true;
@@ -99,7 +107,7 @@ router.post('/upload', protect, upload.single('file'), async (req, res) => {
     console.error('Upload error:', err);
     res.status(422).json({ message: 'Unable to process this resume. Try another PDF or DOCX file.' });
   } finally {
-    if (!saved) await discardUpload(req.file);
+    if (file && !saved) await ResumeFile.deleteOne({ _id: file._id }).catch(console.error);
   }
 });
 
@@ -126,9 +134,13 @@ router.post('/analyze', protect, async (req, res) => {
     let pdfPart = null;
     // Existing records may contain absolute paths from another host.
     const filename = path.posix.basename((resume.filePath || '').replace(/\\/g, '/'));
-    if (path.extname(filename).toLowerCase() === '.pdf') {
+    const databaseFile = /^mongo\/([a-f0-9]{24})$/i.exec(resume.filePath || '');
+    if (databaseFile || path.extname(filename).toLowerCase() === '.pdf') {
       try {
-        const fileBuffer = await fs.promises.readFile(path.join(uploadDir, filename));
+        const fileBuffer = databaseFile
+          ? (await ResumeFile.findById(databaseFile[1]))?.content
+          : await fs.promises.readFile(path.join(uploadDir, filename));
+        if (!fileBuffer) throw new Error('Stored PDF is missing');
         pdfPart = {
           inlineData: {
             data: fileBuffer.toString('base64'),

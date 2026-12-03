@@ -2,17 +2,6 @@
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '.env') });
 
-// 2. Verify critical variables
-if (!process.env.JWT_SECRET) {
-  console.error('ERROR: JWT_SECRET is missing from .env file');
-  process.exit(1);
-}
-if (!process.env.MONGO_URI) {
-  console.error('ERROR: MONGO_URI is missing from .env file');
-  process.exit(1);
-}
-
-// 3. Load modules
 const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
@@ -26,6 +15,31 @@ const adminRoutes = require('./routes/adminRoutes');
 const app = express();
 app.use(cors({ exposedHeaders: ['Content-Disposition'] }));
 app.use(express.json());
+
+let connectionPromise;
+
+function connectDatabase() {
+  if (!process.env.MONGO_URI || !process.env.JWT_SECRET) {
+    throw new Error('MONGO_URI and JWT_SECRET must be configured');
+  }
+  if (!connectionPromise) {
+    connectionPromise = mongoose.connect(process.env.MONGO_URI).catch(err => {
+      connectionPromise = undefined;
+      throw err;
+    });
+  }
+  return connectionPromise;
+}
+
+app.use('/api', async (req, res, next) => {
+  try {
+    await connectDatabase();
+    next();
+  } catch (err) {
+    console.error('API initialization failed:', err.name);
+    res.status(503).json({ status: 'unavailable' });
+  }
+});
 
 app.get('/api/health', (req, res) => {
   const ready = mongoose.connection.readyState === 1;
@@ -42,7 +56,7 @@ app.use('/api/resume', require('./routes/resumeRoutes'));
 app.use((err, req, res, next) => {
   if (err instanceof multer.MulterError) {
     const tooLarge = err.code === 'LIMIT_FILE_SIZE';
-    return res.status(tooLarge ? 413 : 400).json({ message: tooLarge ? 'File too large (max 5 MB).' : err.message });
+    return res.status(tooLarge ? 413 : 400).json({ message: tooLarge ? 'File too large (max 4 MB).' : err.message });
   }
   if (err.status === 415) {
     return res.status(415).json({ message: err.message });
@@ -50,13 +64,15 @@ app.use((err, req, res, next) => {
   next(err);
 });
 
-const PORT = process.env.PORT || 5000;
-mongoose.connect(process.env.MONGO_URI)
-  .then(() => {
-    console.log('MongoDB connected');
-    app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
-  })
-  .catch(err => {
-    console.error('MongoDB connection error:', err.message);
-    process.exitCode = 1;
-  });
+module.exports = app;
+
+if (require.main === module && !process.env.VERCEL) {
+  const port = process.env.PORT || 5000;
+  Promise.resolve()
+    .then(connectDatabase)
+    .then(() => app.listen(port, () => console.log(`Server running on port ${port}`)))
+    .catch(err => {
+      console.error('API startup failed:', err.message);
+      process.exitCode = 1;
+    });
+}

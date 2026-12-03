@@ -31,7 +31,7 @@ job/
 | Component | Stack & Tools | Purpose |
 | :--- | :--- | :--- |
 | **Frontend** | React 19, React Router v7, Tailwind CSS v3, Framer Motion, Axios | Dynamic, responsive UI with dark/light themes and animated transitions. |
-| **Backend API** | Node.js (v18+), Express 5, Mongoose 9, Multer, `jsonwebtoken`, `bcryptjs` | Authentication, job listings, application workflows, and file management. |
+| **Backend API** | Node.js (24.x recommended), Express 5, Mongoose 9, Multer, `jsonwebtoken`, `bcryptjs` | Authentication, job listings, application workflows, and file management. |
 | **AI Integration** | Google Gemini API (`@google/generative-ai`) | Extracts resume text and performs in-depth ATS analysis & scoring. |
 | **Document Parsing**| `pdfreader`, `mammoth` | Server-side text extraction from PDF and Word (.docx) documents. |
 | **Database** | MongoDB (Local or MongoDB Atlas) | Stores users, jobs, applications, and resume analysis reports. |
@@ -116,20 +116,20 @@ cd job
 ## 🔒 Security & Privacy In Roles
 
 - **Never commit `.env` files:** These files contain live API keys and JWT secrets. The repository's root `.gitignore` is pre-configured to strictly ignore them.
-- **Candidate Privacy (PII):** Candidate resumes are stored in `server/uploads/resumes/`, outside version control. Application attachments are downloadable by the employer who owns the job. Analysis reports are accessible to the user who uploaded the resume.
+- **Candidate Privacy (PII):** New application attachments and analyzer PDFs are stored in MongoDB. Application attachments are downloadable by the employer who owns the job. Analysis reports are accessible to the user who uploaded the resume.
 - **Role-Based Access Control:** Registration role selection is restricted to `'jobseeker'` and `'employer'`. Administrative accounts cannot be created via the public registration endpoint.
 
 ---
 
-## Deploy from GitHub
+## Deploy to Vercel from GitHub
 
-1. Push your deployment commit to the `main` branch on GitHub.
-2. Create a MongoDB Atlas database user for the app and copy its connection string, including the `jobportal` database name. Create a Gemini API key in Google AI Studio.
-3. In Render, create a **Blueprint** from the GitHub repository and select `main`. The root `render.yaml` configures the API, a paid Starter service with a 1 GB persistent disk, and a generated JWT secret. Enter `MONGO_URI` and `GEMINI_API_KEY` in Render. Add the Render service's outbound IP ranges to the Atlas IP access list. When the API is healthy, `https://<api-host>/api/health` returns `{"status":"ok"}`.
-4. In Vercel, import the same repository and leave Root Directory at the repository root. The root `vercel.json` builds the React app from `client` and configures the routing fallback. Existing Vercel projects rooted at `client` can use `client/vercel.json`. Select Node 24.x, set `REACT_APP_API_URL` to `https://<api-host>/api` for Production, and deploy. Add a Preview value to connect preview deployments to an API.
-5. Check the deployed app by refreshing `/jobs`, applying to a job with a synthetic résumé, downloading the attachment as the employer who posted the job, and running a résumé analysis.
+1. Import the repository as a multi-service project using the repository root.
+2. Add `MONGO_URI` (MongoDB Atlas connection string), `JWT_SECRET` (a random secret), and `GEMINI_API_KEY` to the Vercel project. Allow the API runtime to connect to the database.
+3. Deploy and check `/api/health`, refresh `/jobs`, and test the attachment and resume analysis flows with a synthetic PDF. Omit `REACT_APP_API_URL` in this deployment so the browser uses same-origin `/api`.
 
-If you are moving an existing database, copy the original files into `server/uploads/resumes` on the mounted disk as well. MongoDB stores file references and analysis results.
+The root configuration routes `/api/*` to Express and the remaining requests to React. The static React service has no server-side calls to bind. After linking the Vercel project, run `vercel dev` from the repository root to test routing locally.
+
+New application attachments and analyzer PDFs are stored in MongoDB. The API still supports legacy disk references where the original files are present. Migrate those files and update their references before moving an existing deployment to Vercel. New uploads are limited to 4 MB to leave room for multipart metadata.
 
 ## 📦 Building for Production
 
