@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { ReactComponent as Logo } from "../logo.svg";
 
-const Navbar = () => {
+const Navbar = ({ inline = false }) => {
   const { user, logout } = useAuth();
   const { darkMode, toggleDarkMode } = useTheme();
   const navigate = useNavigate();
@@ -46,8 +46,10 @@ const Navbar = () => {
       <nav
         role="navigation"
         aria-label="Main navigation"
-        className={`fixed left-1/2 -translate-x-1/2 z-[100] transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] rounded-full border border-white/20 dark:border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.08),inset_0_1px_1px_rgba(255,255,255,0.5)] dark:shadow-[0_8px_32px_rgba(0,0,0,0.4),inset_0_1px_1px_rgba(255,255,255,0.05)] backdrop-blur-2xl backdrop-saturate-[180%] ${
-          scrolled
+        className={`${inline ? 'relative mx-auto mt-6' : 'fixed left-1/2 -translate-x-1/2'} z-[100] transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] rounded-full border border-white/20 dark:border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.08),inset_0_1px_1px_rgba(255,255,255,0.5)] dark:shadow-[0_8px_32px_rgba(0,0,0,0.4),inset_0_1px_1px_rgba(255,255,255,0.05)] backdrop-blur-2xl backdrop-saturate-[180%] ${
+          inline
+            ? 'w-[92%] max-w-[1200px] bg-white/80 dark:bg-[#111111]/80 py-3'
+            : scrolled
             ? 'top-4 w-[85%] max-w-[900px] bg-white/70 dark:bg-[#111111]/70 py-2'
             : 'top-6 w-[92%] max-w-[1200px] bg-white/40 dark:bg-[#111111]/40 py-3'
         }`}

@@ -114,10 +114,22 @@ cd job
 
 ---
 
+## Bring your own AI key
+
+1. Sign in and open **Upload Your Resume**. In **AI Configuration**, choose Google Gemini or OpenAI and select a model.
+2. Create a key in [Google AI Studio](https://aistudio.google.com/api-keys) or [OpenAI Platform](https://platform.openai.com/api-keys), then paste it into the masked field. Select **Test connection**, then **Connect**.
+3. Upload a PDF or DOCX and select **Analyze with connected provider**. Use **Disconnect** to clear the key. If Hired has a Gemini key configured, you can explicitly choose **Analyze with Hired Gemini** instead.
+
+The connection test sends a short prompt without r?sum? data. Analysis sends the r?sum? text and, for PDFs, the document to the selected provider. Its processing, retention, quota, and billing policies apply. OpenAI requests set `store: false`. A failed personal key is never retried using Hired?s key.
+
+Personal keys are held in memory in the current tab and sent to authenticated Hired endpoints over HTTPS in production. They are cleared on disconnect, sign-out, or reload. They are not saved by Hired in MongoDB or browser storage. A browser extension, developer tools, or scripts with access to the current page can still observe in-memory data. Keep provider keys out of screenshots, support messages, and logs. R?sum? files and resulting reports continue to be stored in MongoDB.
+
+The API limits connection tests to 8 and analyses to 5 per signed-in user per minute using expiring MongoDB counters. The Atlas database user must be able to write the counters and create their TTL index. Provider calls time out after 12 seconds for tests and 35 seconds for analysis. Allow at least 60 seconds for the Vercel backend function to cover database connection, file retrieval, and analysis.
+
 ## Deploy to Vercel from GitHub
 
 1. Import the repository as a multi-service project using the repository root.
-2. Add `MONGO_URI` (MongoDB Atlas connection string), `JWT_SECRET` (a random secret), and `GEMINI_API_KEY` to the Vercel project. Allow the API runtime to connect to the database.
+2. Add `MONGO_URI` (MongoDB Atlas connection string) and `JWT_SECRET` (a random secret), to the Vercel project. Add `GEMINI_API_KEY` only if you want to offer Hired?s default Gemini connection. An optional `GEMINI_MODEL` overrides its model. Allow the API runtime to connect to the database.
 3. Deploy and check `/api/health`, refresh `/jobs`, and test the attachment and resume analysis flows with a synthetic PDF. The browser uses the same-origin `/api` route.
 
 The root configuration routes `/api/*` to Express and the remaining requests to React. The static React service has no server-side calls to bind. After linking the Vercel project, run `vercel dev` from the repository root to test routing locally.

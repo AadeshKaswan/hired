@@ -38,6 +38,9 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/resume', require('./routes/resumeRoutes'));
 
 app.use((err, req, res, next) => {
+  if (err.type === 'entity.parse.failed') {
+    return res.status(400).json({ message: 'Invalid JSON request.' });
+  }
   if (err instanceof multer.MulterError) {
     const tooLarge = err.code === 'LIMIT_FILE_SIZE';
     return res.status(tooLarge ? 413 : 400).json({ message: tooLarge ? 'File too large (max 4 MB).' : err.message });

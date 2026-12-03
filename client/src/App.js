@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AuthProvider } from './context/AuthContext';
+import { AiProvider } from './context/AiContext';
 import { ThemeProvider } from './context/ThemeContext';
 import Navbar from './components/Navbar';
 import Home from './pages/Home';
@@ -46,6 +47,7 @@ function AnimatedRoutes() {
         {/* Resume Analyzer Routes (protected, all authenticated users) */}
         <Route path="/resume/upload" element={<PageTransition><ProtectedRoute><ResumeUploadPage /></ProtectedRoute></PageTransition>} />
         <Route path="/resume/analyze/:resumeId" element={<PageTransition><ProtectedRoute><AnalysisResultPage /></ProtectedRoute></PageTransition>} />
+        <Route path="/resume/analysis/:analysisId" element={<PageTransition><ProtectedRoute><AnalysisResultPage /></ProtectedRoute></PageTransition>} />
         <Route path="/resume/history" element={<PageTransition><ProtectedRoute><HistoryPage /></ProtectedRoute></PageTransition>} />
 
         {/* Admin Routes (nested layout) */}
@@ -69,6 +71,7 @@ function AnimatedRoutes() {
 
 function AppContent() {
   const location = useLocation();
+  const inlineNavigation = /^\/resume\/(?:analyze|analysis)\//.test(location.pathname);
 
   return (
     <>
@@ -87,8 +90,8 @@ function AppContent() {
         />
       </div>
       <div className="relative">
-        <Navbar />
-        <main className={location.pathname.startsWith('/admin') ? '' : 'pt-16 md:pt-20'}>
+        <Navbar inline={inlineNavigation} />
+        <main className={location.pathname.startsWith('/admin') || inlineNavigation ? '' : 'pt-16 md:pt-20'}>
           <AnimatedRoutes />
         </main>
       </div>
@@ -100,9 +103,11 @@ function App() {
   return (
     <ThemeProvider>
       <AuthProvider>
-        <BrowserRouter>
-          <AppContent />
-        </BrowserRouter>
+        <AiProvider>
+          <BrowserRouter>
+            <AppContent />
+          </BrowserRouter>
+        </AiProvider>
       </AuthProvider>
     </ThemeProvider>
   );

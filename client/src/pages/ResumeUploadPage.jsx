@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { uploadResume } from '../services/resumeService';
+import AiConfiguration from '../components/AiConfiguration';
 
 const ResumeUploadPage = () => {
   const [file, setFile] = useState(null);
@@ -33,7 +34,6 @@ const ResumeUploadPage = () => {
     setUploading(true);
     try {
       const { data } = await uploadResume(file);
-      // Redirect to analysis page with resumeId
       navigate(`/resume/analyze/${data.resumeId}`);
     } catch (err) {
       setError(err.response?.data?.message || 'Upload failed');
@@ -44,7 +44,8 @@ const ResumeUploadPage = () => {
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950 py-12 px-4">
-      <div className="max-w-xl mx-auto">
+      <div className="max-w-3xl mx-auto space-y-5">
+        <AiConfiguration disabled={uploading} />
         <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-8 text-center">
           <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-6">Upload Your Resume</h2>
           <div
@@ -70,7 +71,7 @@ const ResumeUploadPage = () => {
             disabled={!file || uploading}
             className="w-full bg-indigo-600 text-white py-3 rounded-xl font-semibold hover:bg-indigo-700 disabled:opacity-50 transition"
           >
-            {uploading ? 'Uploading...' : 'Upload & Analyze'}
+            {uploading ? 'Uploading...' : 'Continue to analysis'}
           </button>
         </div>
       </div>

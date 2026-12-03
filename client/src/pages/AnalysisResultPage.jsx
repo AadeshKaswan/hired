@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { analyzeResume } from '../services/resumeService';
+import { analyzeResume, getAnalysis } from '../services/resumeService';
+import { useAi } from '../context/AiContext';
+import AiConfiguration from '../components/AiConfiguration';
 
 const CircularProgress = ({ value }) => (
   <div className="relative w-32 h-32 mx-auto">
@@ -18,34 +20,70 @@ const CircularProgress = ({ value }) => (
 );
 
 const AnalysisResultPage = () => {
-  const { resumeId } = useParams();
+  const { resumeId, analysisId } = useParams();
+  const { connection } = useAi();
   const [analysis, setAnalysis] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(analysisId));
   const [error, setError] = useState(null);
+  const [defaultAvailable, setDefaultAvailable] = useState(false);
+  const pending = useRef(null);
+
+  useEffect(() => () => pending.current?.abort(), []);
 
   useEffect(() => {
-    const fetchAnalysis = async () => {
-      try {
-        const res = await analyzeResume(resumeId);
-        setAnalysis(res.data);
-      } catch (err) {
-        const message = err.response?.data?.message || 'Analysis failed. Please try again.';
-        const retryAfter = err.response?.data?.retryAfter;
-        const isRateLimit = err.response?.status === 429;
-        const isNotResume = err.response?.data?.isNotResume || false;
+    if (!analysisId) return;
+    const controller = new AbortController();
+    getAnalysis(analysisId, controller.signal)
+      .then(({ data }) => setAnalysis(data))
+      .catch(err => {
+        if (!controller.signal.aborted) setError({ message: err.response?.data?.message || 'Could not load this report.' });
+      })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [analysisId]);
 
+  async function runAnalysis() {
+    if (pending.current || (!connection && !defaultAvailable)) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setLoading(true);
+    setError(null);
+    try {
+      const { data } = await analyzeResume(resumeId, connection, controller.signal);
+      if (!controller.signal.aborted) setAnalysis(data);
+    } catch (err) {
+      if (!controller.signal.aborted) {
+        const detail = err.response?.data;
         setError({
-          message,
-          retryAfter,
-          isRateLimit,
-          isNotResume
+          message: detail?.message || 'Analysis failed. Please try again.',
+          isRateLimit: err.response?.status === 429,
+          isNotResume: Boolean(detail?.isNotResume)
         });
-      } finally {
-        setLoading(false);
       }
-    };
-    fetchAnalysis();
-  }, [resumeId]);
+    } finally {
+      pending.current = null;
+      if (!controller.signal.aborted) setLoading(false);
+    }
+  }
+
+  if (!analysisId && !analysis && !loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-950 px-4 py-10">
+        <div className="mx-auto max-w-3xl space-y-5">
+          <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Analyze your r?sum?</h1>
+          <AiConfiguration onReady={setDefaultAvailable} />
+          {error && <p role="alert" className="rounded-xl bg-red-50 dark:bg-red-950 px-4 py-3 text-sm text-red-800 dark:text-red-200">{error.message}</p>}
+          <div className="flex flex-wrap items-center gap-4">
+            <button type="button" onClick={runAnalysis} disabled={!connection && !defaultAvailable}
+              className="rounded-xl bg-indigo-600 px-5 py-2.5 font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">
+              {connection ? 'Analyze with connected provider' : 'Analyze with Hired Gemini'}
+            </button>
+            <Link to="/resume/upload" className="text-sm font-medium text-indigo-700 dark:text-indigo-300">Upload a different r?sum?</Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (loading) {
     return (
