@@ -1,5 +1,6 @@
 # 🚀 Hired.
 # AI Job Portal & Resume Analyzer
+# https://hired-aadesh.vercel.app/
 
 A modern, full-stack recruitment platform and AI-powered resume analysis engine built with **React 19**, **Node.js/Express 5**, **MongoDB**, and **Google Gemini AI**.
 
